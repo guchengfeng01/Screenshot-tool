@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!--
+      目标框架带上 Windows SDK 版本，才能直接用系统自带的 WinRT 能力（OCR 走 Windows.Media.Ocr，
+      不需要引入任何第三方模型或 NuGet 包）。Win10 1809 起 API 齐全，运行时不额外要求系统版本。
+    -->
+    <TargetFramework>net8.0-windows10.0.17763.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <!--
+      WFAC010 建议把 app.manifest 里的 dpiAware / dpiAwareness 换成 ApplicationHighDpiMode。
+      这里必须保留 manifest 的 PerMonitorV2 声明：截图覆盖层按物理像素铺满显示器，
+      依赖它来做多显示器 DPI 换算。WinForms 的托盘组件也在这个进程里，所以分析器会提示。
+      确认保留清单声明，因此显式屏蔽这一条。
+    -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+    <AssemblyName>WeChatSnip</AssemblyName>
+    <RootNamespace>WeChatSnip</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <PlatformTarget>x64</PlatformTarget>
+    <Platforms>x64</Platforms>
+    <Version>1.4.3</Version>
+    <AssemblyVersion>1.4.3.0</AssemblyVersion>
+    <FileVersion>1.4.3.0</FileVersion>
+    <Product>截图助手</Product>
+    <AssemblyTitle>截图助手</AssemblyTitle>
+    <Company>WeChatSnip</Company>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\app.ico" />
+  </ItemGroup>
+
+</Project>

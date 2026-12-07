@@ -1,0 +1,416 @@
+<Window x:Class="WeChatSnip.Overlay.OverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ov="clr-namespace:WeChatSnip.Overlay"
+        Title="SnipOverlay"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        ResizeMode="NoResize"
+        Topmost="True"
+        Focusable="True"
+        Cursor="Cross"
+        UseLayoutRounding="False"
+        SnapsToDevicePixels="False"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown"
+        MouseLeftButtonUp="Window_MouseLeftButtonUp"
+        MouseMove="Window_MouseMove"
+        MouseRightButtonDown="Window_MouseRightButtonDown"
+        Closing="Window_Closing"
+        Closed="Window_Closed">
+    <Window.Resources>
+        <!-- 图标统一取色：常规 / 强调 / 危险。原来每个 Path 各写一个 #555555，改一处要全改。 -->
+        <SolidColorBrush x:Key="ToolIconBrush" Color="#4E5156" />
+        <SolidColorBrush x:Key="ToolIconAccentBrush" Color="#07C160" />
+        <SolidColorBrush x:Key="ToolIconDangerBrush" Color="#FA5151" />
+
+        <SolidColorBrush x:Key="ToolButtonHoverBrush" Color="#EDF1F4" />
+        <SolidColorBrush x:Key="ToolButtonPressedBrush" Color="#E1E7EA" />
+        <SolidColorBrush x:Key="ToolButtonActiveBrush" Color="#E5F6EC" />
+        <SolidColorBrush x:Key="ToolButtonActiveHoverBrush" Color="#D8F1E2" />
+
+        <Style x:Key="OverlayToolButton" TargetType="Button">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6"
+                                SnapsToDevicePixels="True">
+                            <Viewbox Width="18" Height="18" Stretch="Uniform"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <ContentPresenter />
+                            </Viewbox>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="{StaticResource ToolButtonHoverBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="{StaticResource ToolButtonPressedBrush}" />
+                            </Trigger>
+                            <!-- 选中态用附加属性表达，悬停时不会把高亮盖掉。 -->
+                            <Trigger Property="ov:ToolButtonState.IsActive" Value="True">
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="{StaticResource ToolButtonActiveBrush}" />
+                            </Trigger>
+                            <MultiTrigger>
+                                <MultiTrigger.Conditions>
+                                    <Condition Property="IsMouseOver" Value="True" />
+                                    <Condition Property="ov:ToolButtonState.IsActive" Value="True" />
+                                </MultiTrigger.Conditions>
+                                <Setter TargetName="Bd" Property="Background"
+                                        Value="{StaticResource ToolButtonActiveHoverBrush}" />
+                            </MultiTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ToolbarSeparator" TargetType="Border">
+            <Setter Property="Width" Value="1" />
+            <Setter Property="Height" Value="16" />
+            <Setter Property="Background" Value="#E2E5E8" />
+            <Setter Property="Margin" Value="5,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <!-- ===== 工具图标（共享资源，按钮只引用不重复定义） ===== -->
+        <Canvas x:Key="IconFreeSelect" Width="22" Height="22">
+            <Path Data="M 3,3 H 19 V 17 H 3 Z" Stroke="{StaticResource ToolIconBrush}"
+                  StrokeThickness="1.8" StrokeDashArray="2.2 2.2" />
+            <Path Data="M 9,9 L 19,13.8 L 15,15.2 L 17.2,19.6 L 15.1,20.5 L 12.9,16.1 L 9,19.2 Z"
+                  Fill="{StaticResource ToolIconBrush}" />
+        </Canvas>
+
+        <Canvas x:Key="IconWindow" Width="22" Height="22">
+            <Rectangle Canvas.Left="3" Canvas.Top="4" Width="16" Height="14"
+                       Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.9" RadiusX="1.5" RadiusY="1.5" />
+            <Line X1="3.8" Y1="8.4" X2="18.2" Y2="8.4" Stroke="{StaticResource ToolIconBrush}"
+                  StrokeThickness="1.6" />
+            <Ellipse Canvas.Left="5.4" Canvas.Top="6" Width="1.8" Height="1.8"
+                     Fill="{StaticResource ToolIconBrush}" />
+        </Canvas>
+
+        <Canvas x:Key="IconFullScreen" Width="22" Height="22">
+            <Path Data="M 4,9 V 4 H 9 M 13,4 H 18 V 9 M 18,13 V 18 H 13 M 9,18 H 4 V 13"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.9"
+                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        </Canvas>
+
+        <!--
+          图标统一用 22×22 画布 + 原始坐标绘制，不再对 Path 用 Stretch。
+          Stretch=Uniform 会按各自几何外框撑满画布，细长的箭头会显得特别大、
+          扁扁的复制图标又显得特别小，一排按钮看着大的大小的小。
+        -->
+        <Canvas x:Key="IconRectangle" Width="22" Height="22">
+            <Path Data="M 4,5 H 20 V 19 H 4 Z" Stroke="{StaticResource ToolIconBrush}"
+                  StrokeThickness="1.9" StrokeLineJoin="Round" />
+        </Canvas>
+
+        <Canvas x:Key="IconEllipse" Width="22" Height="22">
+            <Path Data="M 12,4 A 8,8 0 1 1 11.99,4 Z" Stroke="{StaticResource ToolIconBrush}"
+                  StrokeThickness="1.9" />
+        </Canvas>
+
+        <Canvas x:Key="IconEmoji" Width="22" Height="22">
+            <Ellipse Canvas.Left="2" Canvas.Top="2" Width="18" Height="18"
+                     Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.9" />
+            <Ellipse Canvas.Left="7" Canvas.Top="8" Width="2" Height="2"
+                     Fill="{StaticResource ToolIconBrush}" />
+            <Ellipse Canvas.Left="13" Canvas.Top="8" Width="2" Height="2"
+                     Fill="{StaticResource ToolIconBrush}" />
+            <Path Data="M 7,13.5 C 8.5,16.2 13.5,16.2 15,13.5"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.8"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        </Canvas>
+
+        <Canvas x:Key="IconArrow" Width="22" Height="22">
+            <Path Data="M 5,19 L 19,5 M 10,5 H 19 V 14" Stroke="{StaticResource ToolIconBrush}"
+                  StrokeThickness="1.9" StrokeLineJoin="Round"
+                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        </Canvas>
+
+        <Canvas x:Key="IconPen" Width="22" Height="22">
+            <Path Data="M 4,20 L 5,16 L 16,5 L 19,8 L 8,19 Z M 14,7 L 17,10"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.9" StrokeLineJoin="Round" />
+        </Canvas>
+
+        <Canvas x:Key="IconMosaic" Width="22" Height="22">
+            <Path Data="M 5,5 H 19 V 19 H 5 Z M 8,5 V 19 M 11,5 V 19 M 14,5 V 19 M 17,5 V 19 M 5,8 H 19 M 5,11 H 19 M 5,14 H 19 M 5,17 H 19"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.55" />
+        </Canvas>
+
+        <Canvas x:Key="IconText" Width="22" Height="22">
+            <Path Data="M 5,4 H 19 V 20 H 5 Z M 8,8 H 16 M 12,8 V 17"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.9" StrokeLineJoin="Round" />
+        </Canvas>
+
+        <!-- 取字：四角扫描框 + 两条文字线，比直接写 "OCR" 更像工具图标 -->
+        <Canvas x:Key="IconOcr" Width="22" Height="22">
+            <Path Data="M 4,8 V 4.5 H 7.5 M 14.5,4.5 H 18 V 8 M 18,14 V 17.5 H 14.5 M 7.5,17.5 H 4 V 14"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.8"
+                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+            <Line X1="7.5" Y1="9.5" X2="14.5" Y2="9.5"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.6" />
+            <Line X1="7.5" Y1="12.8" X2="11.8" Y2="12.8"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.6" />
+        </Canvas>
+
+        <Canvas x:Key="IconScroll" Width="22" Height="22">
+            <Path Data="M 4,4 H 20 V 20 H 4 Z" Stroke="{StaticResource ToolIconBrush}"
+                  StrokeThickness="1.7" StrokeDashArray="2 2" />
+            <Path Data="M 12,7 V 17 M 9,10 L 12,7 L 15,10 M 9,14 L 12,17 L 15,14"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.7"
+                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        </Canvas>
+
+        <Canvas x:Key="IconUndo" Width="22" Height="22">
+            <Path Data="M 4,8 H 13 A 5,5 0 0 1 13,18 H 8 M 4,8 L 7,5 M 4,8 L 7,11"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.9"
+                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        </Canvas>
+
+        <Canvas x:Key="IconSave" Width="22" Height="22">
+            <Path Data="M 12,3 V 14 M 7,9 L 12,14 L 17,9 M 4,19 H 20"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.9"
+                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" />
+        </Canvas>
+
+        <Canvas x:Key="IconPin" Width="22" Height="22">
+            <Path Data="M 8,4 H 16 L 15,9 L 18,13 H 6 L 9,9 Z M 12,13 V 20"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.8" StrokeLineJoin="Round">
+                <Path.RenderTransform>
+                    <ScaleTransform ScaleX="1.12" ScaleY="1.12" CenterX="12" CenterY="12" />
+                </Path.RenderTransform>
+            </Path>
+        </Canvas>
+
+        <Canvas x:Key="IconCopy" Width="22" Height="22">
+            <Path Data="M 20,8 H 11 A 5,5 0 0 0 11,18 H 16 M 20,8 L 17,5 M 20,8 L 17,11"
+                  Stroke="{StaticResource ToolIconBrush}" StrokeThickness="1.75"
+                  StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                <Path.RenderTransform>
+                    <ScaleTransform ScaleX="1.22" ScaleY="1.22" CenterX="15" CenterY="12" />
+                </Path.RenderTransform>
+            </Path>
+        </Canvas>
+
+        <Canvas x:Key="IconCancel" Width="22" Height="22">
+            <Path Data="M 6,6 L 18,18 M 18,6 L 6,18" Stroke="{StaticResource ToolIconDangerBrush}"
+                  StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                <Path.RenderTransform>
+                    <ScaleTransform ScaleX="1.15" ScaleY="1.15" CenterX="12" CenterY="12" />
+                </Path.RenderTransform>
+            </Path>
+        </Canvas>
+
+        <Canvas x:Key="IconConfirm" Width="22" Height="22">
+            <Path Data="M 5,12 L 10,17 L 19,7" Stroke="{StaticResource ToolIconAccentBrush}"
+                  StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+                <Path.RenderTransform>
+                    <ScaleTransform ScaleX="1.28" ScaleY="1.28" CenterX="12" CenterY="12" />
+                </Path.RenderTransform>
+            </Path>
+        </Canvas>
+    </Window.Resources>
+
+    <Canvas x:Name="Root" ClipToBounds="True" Background="Transparent"
+            HorizontalAlignment="Left" VerticalAlignment="Top">
+        <Image x:Name="ScreenImage" Stretch="Fill" IsHitTestVisible="False"
+               RenderOptions.BitmapScalingMode="NearestNeighbor" />
+
+        <Canvas x:Name="MaskLayer" IsHitTestVisible="False" />
+        <Canvas x:Name="HintLayer" IsHitTestVisible="False" />
+        <Canvas x:Name="SelectionLayer" IsHitTestVisible="False" />
+        <Canvas x:Name="AnnotationSelectLayer" Visibility="Collapsed" IsHitTestVisible="False" />
+
+        <Border x:Name="Toolbar" Visibility="Collapsed" Background="#FBFCFD"
+                BorderBrush="#E3E6E9" BorderThickness="1" CornerRadius="9" Padding="4,3">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" ShadowDepth="1.5" Opacity="0.20" Color="#000000" />
+            </Border.Effect>
+            <StackPanel Orientation="Horizontal">
+
+                <Button x:Name="FreeSelectButton" Tag="mode-free" Style="{StaticResource OverlayToolButton}"
+                        Click="ToolButton_Click" ToolTip="鼠标画范围" Content="{StaticResource IconFreeSelect}" />
+
+                <Button x:Name="WindowModeButton" Tag="mode-window" Style="{StaticResource OverlayToolButton}"
+                        Click="ToolButton_Click" ToolTip="窗口 (W)" Content="{StaticResource IconWindow}" />
+
+                <Button x:Name="FullScreenButton" Tag="mode-fullscreen" Style="{StaticResource OverlayToolButton}"
+                        Click="ToolButton_Click" ToolTip="全屏 (Ctrl+A)" Content="{StaticResource IconFullScreen}" />
+
+                <Border Style="{StaticResource ToolbarSeparator}" />
+
+                <Button x:Name="RectangleButton" Tag="rect" Style="{StaticResource OverlayToolButton}"
+                        Click="ToolButton_Click" ToolTip="矩形 (R)" Content="{StaticResource IconRectangle}" />
+                <Button x:Name="EllipseButton" Tag="ellipse" Style="{StaticResource OverlayToolButton}"
+                        Click="ToolButton_Click" ToolTip="圆形 (O)" Content="{StaticResource IconEllipse}" />
+                <Button x:Name="EmojiButton" Tag="emoji" Style="{StaticResource OverlayToolButton}"
+                        Click="ToolButton_Click" ToolTip="表情" Content="{StaticResource IconEmoji}" />
+                <Button x:Name="ArrowButton" Tag="arrow" Style="{StaticResource OverlayToolButton}"
+                        Click="ToolButton_Click" ToolTip="箭头 (A)" Content="{StaticResource IconArrow}" />
+                <Button x:Name="PenButton" Tag="pen" Style="{StaticResource OverlayToolButton}"
+                        Click="ToolButton_Click" ToolTip="画笔 (P)" Content="{StaticResource IconPen}" />
+                <Button x:Name="MosaicButton" Tag="mosaic" Style="{StaticResource OverlayToolButton}"
+                        Click="ToolButton_Click" ToolTip="马赛克 (M)" Content="{StaticResource IconMosaic}" />
+                <Button x:Name="TextButton" Tag="text" Style="{StaticResource OverlayToolButton}"
+                        Click="ToolButton_Click" ToolTip="文字 (T)" Content="{StaticResource IconText}" />
+
+                <Button x:Name="ScrollButton" Tag="scroll" Style="{StaticResource OverlayToolButton}"
+                        Click="ToolButton_Click" ToolTip="长截图 (L)" Content="{StaticResource IconScroll}" />
+
+                <Border Style="{StaticResource ToolbarSeparator}" />
+
+                <Button x:Name="UndoButton" Style="{StaticResource OverlayToolButton}"
+                        Click="UndoButton_Click" ToolTip="撤销 (Ctrl+Z)" Content="{StaticResource IconUndo}" />
+                <Button x:Name="SaveButton" Style="{StaticResource OverlayToolButton}"
+                        Click="SaveButton_Click" ToolTip="保存 (Ctrl+S)" Content="{StaticResource IconSave}" />
+                <Button x:Name="PinButton" Style="{StaticResource OverlayToolButton}"
+                        Click="PinButton_Click" ToolTip="贴图" Content="{StaticResource IconPin}" />
+                <Button x:Name="OcrButton" Style="{StaticResource OverlayToolButton}"
+                        Click="OcrButton_Click" ToolTip="识别文字 (Ctrl+Shift+O)" Content="{StaticResource IconOcr}" />
+                <Button x:Name="ShareButton" Style="{StaticResource OverlayToolButton}"
+                        Click="ShareButton_Click" ToolTip="复制到剪贴板" Content="{StaticResource IconCopy}" />
+                <Button x:Name="CancelButton" Style="{StaticResource OverlayToolButton}"
+                        Click="CancelButton_Click" ToolTip="取消 (Esc)" Content="{StaticResource IconCancel}" />
+                <Button x:Name="ConfirmButton" Style="{StaticResource OverlayToolButton}"
+                        Click="ConfirmButton_Click" ToolTip="完成 (Enter)" Content="{StaticResource IconConfirm}" />
+            </StackPanel>
+        </Border>
+
+        <Border x:Name="StyleBar" Visibility="Collapsed" Background="#FBFCFD"
+                BorderBrush="#E3E6E9" BorderThickness="1" CornerRadius="9" Padding="4,3">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" ShadowDepth="1.5" Opacity="0.20" Color="#000000" />
+            </Border.Effect>
+            <StackPanel Orientation="Horizontal">
+
+                <Button x:Name="WidthButton0" Tag="width-0" Style="{StaticResource OverlayToolButton}"
+                        Click="StyleButton_Click" ToolTip="细">
+                    <Canvas Width="18" Height="18">
+                        <Ellipse Canvas.Left="6" Canvas.Top="6" Width="6" Height="6"
+                                 Fill="{StaticResource ToolIconBrush}" />
+                    </Canvas>
+                </Button>
+                <Button x:Name="WidthButton1" Tag="width-1" Style="{StaticResource OverlayToolButton}"
+                        Click="StyleButton_Click" ToolTip="中">
+                    <Canvas Width="18" Height="18">
+                        <Ellipse Canvas.Left="4" Canvas.Top="4" Width="10" Height="10"
+                                 Fill="{StaticResource ToolIconBrush}" />
+                    </Canvas>
+                </Button>
+                <Button x:Name="WidthButton2" Tag="width-2" Style="{StaticResource OverlayToolButton}"
+                        Click="StyleButton_Click" ToolTip="粗">
+                    <Canvas Width="18" Height="18">
+                        <Ellipse Canvas.Left="2" Canvas.Top="2" Width="14" Height="14"
+                                 Fill="{StaticResource ToolIconBrush}" />
+                    </Canvas>
+                </Button>
+
+                <Border x:Name="FillSeparator" Style="{StaticResource ToolbarSeparator}" />
+
+                <Button x:Name="FillButton" Tag="fill" Style="{StaticResource OverlayToolButton}"
+                        Click="StyleButton_Click" ToolTip="空心 / 实心">
+                    <Canvas Width="18" Height="18">
+                        <Rectangle x:Name="FillIcon" Canvas.Left="2" Canvas.Top="3" Width="14" Height="12"
+                                   RadiusX="2" RadiusY="2" Stroke="{StaticResource ToolIconBrush}"
+                                   StrokeThickness="1.7" Fill="Transparent" />
+                    </Canvas>
+                </Button>
+
+                <Border x:Name="ColorSeparator" Style="{StaticResource ToolbarSeparator}" />
+
+                <StackPanel x:Name="ColorPanel" Orientation="Horizontal">
+                    <Button x:Name="ColorButton0" Tag="color-FA5151" Style="{StaticResource OverlayToolButton}"
+                            Click="StyleButton_Click" ToolTip="红">
+                        <Canvas Width="18" Height="18">
+                            <Rectangle x:Name="ColorSwatch0" Canvas.Left="2" Canvas.Top="2" Width="14"
+                                       Height="14" RadiusX="3" RadiusY="3" Fill="#FA5151"
+                                       Stroke="#D0D3D7" StrokeThickness="1" />
+                        </Canvas>
+                    </Button>
+                    <Button x:Name="ColorButton1" Tag="color-FFC300" Style="{StaticResource OverlayToolButton}"
+                            Click="StyleButton_Click" ToolTip="橙黄">
+                        <Canvas Width="18" Height="18">
+                            <Rectangle x:Name="ColorSwatch1" Canvas.Left="2" Canvas.Top="2" Width="14"
+                                       Height="14" RadiusX="3" RadiusY="3" Fill="#FFC300"
+                                       Stroke="#D0D3D7" StrokeThickness="1" />
+                        </Canvas>
+                    </Button>
+                    <Button x:Name="ColorButton2" Tag="color-07C160" Style="{StaticResource OverlayToolButton}"
+                            Click="StyleButton_Click" ToolTip="绿">
+                        <Canvas Width="18" Height="18">
+                            <Rectangle x:Name="ColorSwatch2" Canvas.Left="2" Canvas.Top="2" Width="14"
+                                       Height="14" RadiusX="3" RadiusY="3" Fill="#07C160"
+                                       Stroke="#D0D3D7" StrokeThickness="1" />
+                        </Canvas>
+                    </Button>
+                    <Button x:Name="ColorButton3" Tag="color-10AEFF" Style="{StaticResource OverlayToolButton}"
+                            Click="StyleButton_Click" ToolTip="蓝">
+                        <Canvas Width="18" Height="18">
+                            <Rectangle x:Name="ColorSwatch3" Canvas.Left="2" Canvas.Top="2" Width="14"
+                                       Height="14" RadiusX="3" RadiusY="3" Fill="#10AEFF"
+                                       Stroke="#D0D3D7" StrokeThickness="1" />
+                        </Canvas>
+                    </Button>
+                    <Button x:Name="ColorButton4" Tag="color-1B1B1B" Style="{StaticResource OverlayToolButton}"
+                            Click="StyleButton_Click" ToolTip="黑">
+                        <Canvas Width="18" Height="18">
+                            <Rectangle x:Name="ColorSwatch4" Canvas.Left="2" Canvas.Top="2" Width="14"
+                                       Height="14" RadiusX="3" RadiusY="3" Fill="#1B1B1B"
+                                       Stroke="#D0D3D7" StrokeThickness="1" />
+                        </Canvas>
+                    </Button>
+                    <Button x:Name="ColorButton5" Tag="color-FFFFFF" Style="{StaticResource OverlayToolButton}"
+                            Click="StyleButton_Click" ToolTip="白">
+                        <Canvas Width="18" Height="18">
+                            <Rectangle x:Name="ColorSwatch5" Canvas.Left="2" Canvas.Top="2" Width="14"
+                                       Height="14" RadiusX="3" RadiusY="3" Fill="#FFFFFF"
+                                       Stroke="#C3C7CC" StrokeThickness="1" />
+                        </Canvas>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <Canvas x:Name="MagnifierLayer" Visibility="Collapsed" IsHitTestVisible="False">
+            <Border x:Name="Magnifier" Width="120" Height="120" Background="#F0000000"
+                    BorderBrush="#B3FFFFFF" BorderThickness="1" CornerRadius="8">
+                <Grid Width="112" Height="112">
+                    <Rectangle x:Name="MagnifierZoom" Width="112" Height="112">
+                        <Rectangle.Fill>
+                            <ImageBrush x:Name="MagnifierBrush" Stretch="Fill" ViewboxUnits="Absolute" />
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <Canvas x:Name="MagnifierGrid" Width="112" Height="112" IsHitTestVisible="False" />
+                    <Canvas x:Name="MagnifierCross" Width="112" Height="112" IsHitTestVisible="False" />
+                </Grid>
+            </Border>
+            <Border x:Name="MagnifierInfo" Width="120" Background="#F0000000"
+                    BorderBrush="#40FFFFFF" BorderThickness="1" CornerRadius="4" Padding="6,4">
+                <StackPanel>
+                    <TextBlock x:Name="MagnifierHexText" FontSize="11" FontWeight="SemiBold"
+                               Foreground="White" FontFamily="Consolas" />
+                    <TextBlock x:Name="MagnifierColorText" FontSize="9" Foreground="#D9FFFFFF"
+                               FontFamily="Consolas" />
+                    <TextBlock x:Name="MagnifierPosText" FontSize="9" Foreground="#B3FFFFFF"
+                               FontFamily="Consolas" />
+                </StackPanel>
+            </Border>
+        </Canvas>
+    </Canvas>
+</Window>
